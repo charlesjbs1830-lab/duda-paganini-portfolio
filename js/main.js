@@ -15,12 +15,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /* 1. Mobile Menu Drawer */
 function initMobileMenu() {
+  const header = document.querySelector('.site-header');
   const toggle = document.querySelector('.menu-toggle');
   const drawer = document.getElementById('mobile-drawer');
   if (!toggle || !drawer) return;
 
   const closeMenu = () => {
     drawer.hidden = true;
+    toggle.classList.remove('is-open');
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-label', 'Abrir menu');
   };
@@ -28,12 +30,27 @@ function initMobileMenu() {
   toggle.addEventListener('click', () => {
     const isOpen = !drawer.hidden;
     drawer.hidden = isOpen;
+    toggle.classList.toggle('is-open', !isOpen);
     toggle.setAttribute('aria-expanded', String(!isOpen));
     toggle.setAttribute('aria-label', isOpen ? 'Abrir menu' : 'Fechar menu');
   });
 
   drawer.querySelectorAll('a').forEach((link) => {
     link.addEventListener('click', closeMenu);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!drawer.hidden && header && !header.contains(e.target)) {
+      closeMenu();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!drawer.hidden && e.key === 'Escape') closeMenu();
+  });
+
+  window.addEventListener('resize', () => {
+    if (!drawer.hidden && window.innerWidth > 900) closeMenu();
   });
 }
 
@@ -80,35 +97,37 @@ function initSeamlessCarousel() {
     }
   });
 
-  // Smooth mouse drag-to-scroll on desktop
-  let isDown = false;
-  let startX = 0;
-  let scrollStart = 0;
+  // Smooth mouse drag-to-scroll on desktop only (preserves native iOS/Android swipe momentum)
   let dragged = false;
+  if (window.matchMedia('(pointer: fine)').matches) {
+    let isDown = false;
+    let startX = 0;
+    let scrollStart = 0;
 
-  track.addEventListener('mousedown', (e) => {
-    isDown = true;
-    dragged = false;
-    startX = e.pageX - track.offsetLeft;
-    scrollStart = track.scrollLeft;
-    track.classList.add('is-dragging');
-  });
+    track.addEventListener('mousedown', (e) => {
+      isDown = true;
+      dragged = false;
+      startX = e.pageX - track.offsetLeft;
+      scrollStart = track.scrollLeft;
+      track.classList.add('is-dragging');
+    });
 
-  window.addEventListener('mouseup', () => {
-    if (!isDown) return;
-    isDown = false;
-    track.classList.remove('is-dragging');
-    setTimeout(() => { dragged = false; }, 50);
-  });
+    window.addEventListener('mouseup', () => {
+      if (!isDown) return;
+      isDown = false;
+      track.classList.remove('is-dragging');
+      setTimeout(() => { dragged = false; }, 50);
+    });
 
-  track.addEventListener('mousemove', (e) => {
-    if (!isDown) return;
-    e.preventDefault();
-    const x = e.pageX - track.offsetLeft;
-    const walk = (x - startX) * 1.15;
-    if (Math.abs(walk) > 6) dragged = true;
-    track.scrollLeft = scrollStart - walk;
-  });
+    track.addEventListener('mousemove', (e) => {
+      if (!isDown) return;
+      e.preventDefault();
+      const x = e.pageX - track.offsetLeft;
+      const walk = (x - startX) * 1.15;
+      if (Math.abs(walk) > 6) dragged = true;
+      track.scrollLeft = scrollStart - walk;
+    });
+  }
 
   // Prevent opening lightbox if the user was dragging the strip
   track.addEventListener('click', (e) => {
@@ -118,6 +137,7 @@ function initSeamlessCarousel() {
     }
   }, true);
 
+  window.addEventListener('resize', updateCounter);
   updateCounter();
 }
 
@@ -340,6 +360,26 @@ function initLightbox() {
     if (e.key === 'ArrowLeft') prevBtn?.click();
     if (e.key === 'ArrowRight') nextBtn?.click();
   });
+
+  // Touch swipe left/right support inside Lightbox (iOS & Android)
+  let touchStartX = 0;
+  let touchStartY = 0;
+
+  modal.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+
+  modal.addEventListener('touchend', (e) => {
+    if (modal.hidden || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) nextBtn?.click();
+      else prevBtn?.click();
+    }
+  }, { passive: true });
 }
 
 /* 7. Info Modals (CV Preview + Video Facade Demo) */
